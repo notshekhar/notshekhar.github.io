@@ -9,13 +9,12 @@ import {
   FiCode,
   FiTerminal,
   FiCoffee,
-  FiBriefcase,
-  FiMapPin,
-  FiCalendar,
-  FiExternalLink,
   FiStar,
-  FiGitBranch
+  FiGitBranch,
+  FiMapPin,
+  FiBriefcase
 } from 'react-icons/fi'
+import ContributionGraph from './ContributionGraph'
 import {
   SiReact,
   SiTypescript,
@@ -48,13 +47,13 @@ const connectLinks = [
   { name: 'Email', icon: FiMail, url: 'mailto:notshekhar@gmail.com' },
 ]
 
+// start/end as 'YYYY-MM'; end omitted = present. Durations are computed, never hardcoded.
 const experience = [
   {
     company: 'oboe.chat',
     logo: null,
     role: 'Founder',
-    period: 'Dec 2025 - Present',
-    duration: '4 m',
+    start: '2025-12',
     location: 'India',
     type: 'Full-Time',
     url: 'https://www.oboe.chat',
@@ -65,8 +64,7 @@ const experience = [
     company: 'Pronto',
     logo: null,
     role: 'Founding Engineer',
-    period: 'Jun 2025 - Present',
-    duration: '11 m',
+    start: '2025-06',
     location: 'Gurugram, IN',
     type: 'Full-Time',
     url: 'https://withpronto.com',
@@ -77,8 +75,8 @@ const experience = [
     company: 'cohhi',
     logo: 'https://dqy38fnwh4fqs.cloudfront.net/company/COMHEOLROQ6KL7NQPIR7KOGAQELKPP/logo-1747508882367.webp',
     role: 'Co-Founder & CTO',
-    period: 'Jan 2025 - Dec 2025',
-    duration: '11 m',
+    start: '2025-01',
+    end: '2025-12',
     location: 'Gurugram, IN',
     type: 'Full-Time',
     verified: true,
@@ -87,8 +85,8 @@ const experience = [
     company: 'Driffle',
     logo: null,
     role: 'Founding Engineer',
-    period: 'Dec 2021 - Jun 2025',
-    duration: '3 yr, 7 m',
+    start: '2021-12',
+    end: '2025-06',
     location: 'Gurugram, IN',
     type: 'Full-Time',
     url: 'https://driffle.com',
@@ -98,8 +96,8 @@ const experience = [
     company: 'Content Creation',
     logo: null,
     role: 'Co-Founder',
-    period: 'Mar 2020 - Apr 2021',
-    duration: '1 yr, 1 m',
+    start: '2020-03',
+    end: '2021-04',
     location: 'Noida, Uttar Pradesh, India',
     type: '',
   },
@@ -107,37 +105,93 @@ const experience = [
     company: 'ThunderBuzz',
     logo: null,
     role: 'Full-stack Developer Intern',
-    period: 'Apr 2019 - Aug 2019',
-    duration: '4 m',
+    start: '2019-04',
+    end: '2019-08',
     location: 'Work From Home',
     type: '',
   },
 ]
 
+const MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+
+// month index since year 0, e.g. '2025-06' -> 24305
+const toMonths = ym => {
+  const [y, m] = ym.split('-').map(Number)
+  return y * 12 + (m - 1)
+}
+const nowMonths = () => {
+  const d = new Date()
+  return d.getFullYear() * 12 + d.getMonth()
+}
+const formatMonth = ym => {
+  const [y, m] = ym.split('-').map(Number)
+  return `${MONTH_NAMES[m - 1]} ${y}`
+}
+
+function formatDuration(months, long = false) {
+  const m = Math.max(1, months)
+  const yr = Math.floor(m / 12)
+  const mo = m % 12
+  const parts = []
+  if (yr) parts.push(long ? `${yr} year${yr === 1 ? '' : 's'}` : `${yr} yr`)
+  if (mo) parts.push(long ? `${mo} month${mo === 1 ? '' : 's'}` : `${mo} m`)
+  return parts.join(', ')
+}
+
+function jobDuration(job) {
+  const end = job.end ? toMonths(job.end) : nowMonths()
+  return formatDuration(end - toMonths(job.start))
+}
+
+function jobPeriod(job) {
+  return `${formatMonth(job.start)} - ${job.end ? formatMonth(job.end) : 'Present'}`
+}
+
+// Total experience across jobs, counting overlapping stints once
+function totalExperience(jobs) {
+  const ranges = jobs
+    .map(j => [toMonths(j.start), j.end ? toMonths(j.end) : nowMonths()])
+    .sort((a, b) => a[0] - b[0])
+  let total = 0
+  let curStart = null
+  let curEnd = -Infinity
+  for (const [s, e] of ranges) {
+    if (s > curEnd) {
+      if (curStart != null) total += curEnd - curStart
+      curStart = s
+      curEnd = e
+    } else {
+      curEnd = Math.max(curEnd, e)
+    }
+  }
+  if (curStart != null) total += curEnd - curStart
+  return formatDuration(total, true)
+}
+
 const applications = [
-  { 
-    name: 'Neural Networks', 
+  {
+    name: 'Neural Networks',
     command: 'ML & AI experiments',
     icon: FiCpu,
-    url: '#projects'
+    filter: 'ml',
   },
-  { 
-    name: 'Web Development', 
+  {
+    name: 'Web Development',
     command: 'Full stack applications',
     icon: FiCode,
-    url: '#projects'
+    filter: 'bed',
   },
-  { 
-    name: 'Cloud Services', 
+  {
+    name: 'Cloud Services',
     command: 'AWS & K8s deployments',
     icon: FiCloud,
-    url: '#projects'
+    filter: 'bed',
   },
-  { 
-    name: 'Creative Coding', 
+  {
+    name: 'Creative Coding',
     command: 'Interactive experiments',
     icon: FiTerminal,
-    url: '#projects'
+    filter: 'cc',
   },
 ]
 
@@ -211,15 +265,28 @@ function About() {
     <section id="about" className="section active">
       <div className="about-content">
         <div className="about-intro">
-          <img 
-            src="./assets/slasho-l.webp" 
-            alt="Shekhar" 
+          <img
+            src="./assets/slasho-l.webp"
+            alt="Shekhar"
             className="about-avatar"
           />
           <div className="about-text">
+            <span className="about-eyebrow">About me</span>
+            <h1 className="about-name">Shekhar Tyagi</h1>
+            <div className="about-meta">
+              <span className="about-meta-item">
+                <FiBriefcase size={13} /> Founder @ oboe.chat
+              </span>
+              <span className="about-meta-item">
+                <FiMapPin size={13} /> Bangalore, IN
+              </span>
+              <span className="about-meta-item about-meta-open">
+                <span className="about-meta-dot" aria-hidden="true" /> Open to collaboration
+              </span>
+            </div>
             <p>
-              Hey, I'm <strong>Shekhar</strong>. I'm a developer who builds things at the 
-              intersection of <strong>machine learning</strong> and the <strong>web</strong>. 
+              I'm a developer who builds things at the intersection
+              of <strong>machine learning</strong> and the <strong>web</strong>.
             </p>
             <p>
               Over the years, I've shipped <strong>200+ projects</strong> — from neural networks 
@@ -238,7 +305,7 @@ function About() {
         <div className="about-section experience-section">
           <div className="exp-header">
             <h3>Experience</h3>
-            <span className="exp-total">5 years, 9 months</span>
+            <span className="exp-total">{totalExperience(experience)}</span>
           </div>
           <div className="exp-list">
             {experience.map((job, i) => {
@@ -261,7 +328,6 @@ function About() {
                     )}
                   </div>
                   <div className="exp-role-block">
-                    <div className="exp-elbow" aria-hidden="true"></div>
                     <div className="exp-role-content">
                       <div className="exp-role-line">
                         <span className="exp-role-title">{job.role}</span>
@@ -273,7 +339,7 @@ function About() {
                         )}
                       </div>
                       <div className="exp-meta-line">
-                        <strong>{job.period} ({job.duration})</strong>
+                        <strong>{jobPeriod(job)} ({jobDuration(job)})</strong>
                         <span> · {job.location}</span>
                         {job.type && <span> · {job.type}</span>}
                       </div>
@@ -299,15 +365,7 @@ function About() {
             </a>
           </div>
 
-          <div className="gh-card gh-contrib">
-            <div className="gh-card-title">Contributions — last year</div>
-            <img
-              src="https://ghchart.rshah.org/216e39/notshekhar"
-              alt="notshekhar GitHub contribution graph"
-              className="gh-contrib-img"
-              loading="lazy"
-            />
-          </div>
+          <ContributionGraph username="notshekhar" />
 
           {repos.length > 0 && (
             <div className="gh-repo-grid">
@@ -353,15 +411,20 @@ function About() {
           )}
         </div>
 
-        {/* Applications Section - Ollama Style */}
-        <div className="applications-section">
-          <h3 className="section-heading">Applications</h3>
+        <div className="about-section">
+          <h3>Focus areas</h3>
           <div className="applications-list">
             {applications.map((app, index) => (
-              <a 
-                key={index} 
-                href={app.url}
+              <a
+                key={index}
+                href={`/?tab=${app.filter}`}
                 className="application-item"
+                onClick={e => {
+                  e.preventDefault()
+                  window.history.pushState({}, '', `/?tab=${app.filter}`)
+                  window.dispatchEvent(new PopStateEvent('popstate'))
+                  window.scrollTo(0, 0)
+                }}
               >
                 <div className="app-info">
                   <div className="app-icon">
@@ -372,7 +435,7 @@ function About() {
                     <span className="app-command">{app.command}</span>
                   </div>
                 </div>
-                <span className="app-link">View →</span>
+                <span className="app-link">Browse →</span>
               </a>
             ))}
           </div>

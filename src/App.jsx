@@ -20,7 +20,10 @@ function AppRoutes() {
 }
 
 function App() {
-  const [theme, setTheme] = useState(localStorage.getItem('theme') || 'light')
+  const [theme, setTheme] = useState(() =>
+    localStorage.getItem('theme')
+    || (window.matchMedia?.('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')
+  )
 
   useEffect(() => {
     if (theme === 'dark') {
@@ -42,6 +45,19 @@ function App() {
           <main className="main">
             <AppRoutes />
           </main>
+          <footer className="site-footer">
+            <div className="site-footer-inner">
+              <div className="site-footer-brand">
+                <span>© {new Date().getFullYear()} Shekhar Tyagi</span>
+              </div>
+              <div className="site-footer-links">
+                <a href="https://github.com/notshekhar" target="_blank" rel="noopener noreferrer">GitHub</a>
+                <a href="https://twitter.com/notshekhar" target="_blank" rel="noopener noreferrer">Twitter</a>
+                <a href="https://linkedin.com/in/notshekhar" target="_blank" rel="noopener noreferrer">LinkedIn</a>
+                <a href="mailto:notshekhar@gmail.com">Email</a>
+              </div>
+            </div>
+          </footer>
         </div>
       </NuqsAdapter>
     </RouterProvider>
