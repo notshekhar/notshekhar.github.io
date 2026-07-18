@@ -1064,6 +1064,53 @@ button {
   color: var(--text-tertiary);
 }
 
+/* Work stint — quiet grayed row in timeline gaps */
+.work-stint {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin: -16px 0 0;
+  padding: 0 2px 16px;
+}
+
+.work-stint-icon {
+  align-self: center;
+  color: var(--text-tertiary);
+  display: flex;
+}
+
+.work-stint-body {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+.work-stint-company {
+  font-weight: 600;
+  font-size: 14px;
+  color: var(--text-tertiary);
+  text-decoration: none;
+}
+
+.work-stint-company:hover {
+  text-decoration: underline;
+}
+
+.work-stint-years {
+  font-size: 12px;
+  font-family: var(--font-mono);
+  color: var(--text-tertiary);
+}
+
+.work-stint-note {
+  margin: 0;
+  font-size: 13px;
+  color: var(--text-tertiary);
+}
+
 /* Project row — quiet editorial list */
 .project-card {
   position: relative;

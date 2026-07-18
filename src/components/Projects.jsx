@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from 'react'
+import { useState, useEffect, useMemo, Fragment } from 'react'
 import { useQueryState, parseAsStringLiteral } from 'nuqs'
 import { useRouter } from '../router'
 import {
@@ -9,7 +9,8 @@ import {
   FiSearch,
   FiX,
   FiGithub,
-  FiArrowUpRight
+  FiArrowUpRight,
+  FiBriefcase
 } from 'react-icons/fi'
 import { getAllProjectDetails } from '../utils/projects'
 
@@ -22,6 +23,17 @@ const typeNames = {
   bed: 'Full Stack',
   ld: 'Design'
 }
+
+// Full-time stints — rendered as a card in timeline gaps where side projects paused
+const workStints = [
+  {
+    company: 'Driffle',
+    role: 'Founding Engineer',
+    url: 'https://driffle.com',
+    start: 2021,
+    end: 2025
+  }
+]
 
 const filterTags = [
   { id: 'all', label: 'all' },
@@ -290,22 +302,56 @@ function Projects() {
             <p>No projects match your filters.</p>
           </div>
         ) : (
-          sortedYears.map(year => (
-            <div key={year} className="year-section">
-              <div className="year-header">
-                <span className="year-label">{year}</span>
-                <span className="year-count">
-                  {groupedProjects[year].length} {groupedProjects[year].length === 1 ? 'project' : 'projects'}
-                </span>
-              </div>
-              {groupedProjects[year].map((project, index) => (
-                <ProjectCard key={`${year}-${project.slug || index}`} project={project} />
-              ))}
-            </div>
-          ))
+          sortedYears.map((year, yi) => {
+            const nextYear = sortedYears[yi + 1]
+            // Gap year(s) between this and next section covered by a work stint?
+            const stint = nextYear && +year - +nextYear > 1
+              ? workStints.find(s => s.start <= +year - 1 && s.end >= +nextYear + 1)
+              : null
+            return (
+              <Fragment key={year}>
+                <div className="year-section">
+                  <div className="year-header">
+                    <span className="year-label">{year}</span>
+                    <span className="year-count">
+                      {groupedProjects[year].length} {groupedProjects[year].length === 1 ? 'project' : 'projects'}
+                    </span>
+                  </div>
+                  {groupedProjects[year].map((project, index) => (
+                    <ProjectCard key={`${year}-${project.slug || index}`} project={project} />
+                  ))}
+                </div>
+                {stint && <WorkStint stint={stint} />}
+              </Fragment>
+            )
+          })
         )}
       </div>
     </section>
+  )
+}
+
+function WorkStint({ stint }) {
+  return (
+    <div className="work-stint">
+      <div className="work-stint-icon" aria-hidden="true">
+        <FiBriefcase size={14} />
+      </div>
+      <div className="work-stint-body">
+        <a
+          href={stint.url}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="work-stint-company"
+        >
+          {stint.company}
+        </a>
+        <span className="work-stint-years">{stint.start}–{stint.end}</span>
+        <span className="work-stint-note">
+          {stint.role} · full-time · fewer side projects these years
+        </span>
+      </div>
+    </div>
   )
 }
 
