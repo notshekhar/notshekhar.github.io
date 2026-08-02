@@ -1,137 +1,95 @@
 ---
-title: "SQLBot - AI SQL Assistant"
+title: "SQLBot - Talk to Your Databases"
 date: "2026-01-15"
-updated: "2026-01-15"
+updated: "2026-08-02"
 slug: "sqlbot"
-demo: "https://www.oboe.chat/sqlbot"
-technologies: ["TypeScript", "Next.js", "AI SDK", "tRPC", "Drizzle", "SQLite"]
+github: "https://github.com/notshekhar/sqlbot"
+demo: "https://github.com/notshekhar/sqlbot"
+technologies: ["TypeScript", "Bun", "React", "AI SDK", "tRPC", "SQLite", "SQL", "CLI"]
 type: "ml"
 status: "active"
 details-included: true
 ---
 
-# SQLBot — AI SQL Assistant
+# SQLBot — Talk to Your Databases
 
-SQLBot is a local-first CLI that lets you talk to your databases in natural language. Install once with `npm i -g sqlbot`, run `sqlbot`, and it opens a browser UI at `http://localhost:1121`. Ask questions in plain English — SQLBot generates SQL, runs it against your connected databases, and renders tables, charts, and maps from the results.
+**SQLBot** answers questions about your data in plain English. Ask "top 10 customers by revenue last quarter" and it writes the SQL, runs it against your connection, and renders the answer — table, chart, map, or a downloadable file — in one reply.
 
-**Ships as a single npm package.** No server to host. No data leaves your machine.
-
-## Why I Built This
-
-I was tired of context-switching between a SQL editor, a chart tool, and a chat window just to answer one business question. Existing text-to-SQL tools either:
-
-- **Lived in the cloud** — your schema and queries go through their servers
-- **Locked you into one database** — great for Postgres, useless for the SQLite file on your laptop
-- **Returned raw SQL** — then you still have to run it, format the result, and build a chart
-
-SQLBot runs entirely on your machine, speaks to PostgreSQL / MySQL / SQLite / CSV, and renders the answer directly — SQL + table + chart + narrative in one reply.
-
-## How It Works
-
-### Install & Run
+It runs on your machine. Your schema, your queries and your credentials never leave it.
 
 ```bash
-npm install -g sqlbot
+curl -fsSL https://raw.githubusercontent.com/notshekhar/sqlbot/main/install.sh | bash
 sqlbot
-# → http://localhost:1121
+# → http://127.0.0.1:1121
 ```
 
-The CLI (`bin/sqlbot.mjs`) boots a Next.js standalone server, resolves the user's config directory (`~/.sqlbot/`), and opens the browser. No Docker, no Python, no native build step on the hot path — ONNX models are downloaded lazily the first time embeddings are needed.
+## One Binary
 
-### Architecture
+v2 is a single executable: a Bun HTTP server with the entire React UI embedded inside it as a string. No Node to install, no `node_modules` beside it, no Docker, no Python, and — the constraint that shaped everything — **no native addons**, because `bun build --compile` cannot embed one.
 
-```
-┌──────────────┐   tRPC    ┌───────────────────┐   AI SDK   ┌──────────────┐
-│   Next.js    │ ────────→ │  Agents & Tools   │ ─────────→ │  LLM         │
-│   UI (React) │           │  (run-sql, chart, │            │  (Oboe/OAI/  │
-│              │ ←──────── │   map, knowledge) │ ←────────  │   Groq/Gemini)│
-└──────────────┘  stream   └─────────┬─────────┘            └──────────────┘
-                                     │
-                        ┌────────────┼────────────┐
-                        ▼            ▼            ▼
-                  ┌──────────┐ ┌──────────┐ ┌──────────┐
-                  │ Postgres │ │  MySQL   │ │  SQLite  │
-                  └──────────┘ └──────────┘ │ + vec KB │
-                                            └──────────┘
-```
+That constraint removed three dependencies and about 400MB of download:
 
-### Key Pieces
+| v1 | v2 | why |
+|---|---|---|
+| `better-sqlite3` (native) | `bun:sqlite` | part of the runtime; nothing to prebuild per platform |
+| `sqlite-vec` (5 platform libs) | embeddings as BLOBs, compared in TypeScript | at knowledge-base scale a linear scan is microseconds |
+| `onnxruntime` + transformers | the provider's embedding API | SQLBot already needs a provider key |
 
-1. **Agent loop** — a tool-using LLM driver that picks between `run-sql-query`, `draw-chart`, `draw-table`, `render-map`, `render-number-card`, `knowledge-base`, and `ask-human` per turn.
-2. **Knowledge base** — schema, sample rows, and user notes are embedded with `@huggingface/transformers` (ONNX via `onnxruntime-node`) and stored in `sqlite-vec` for fast retrieval before each query.
-3. **Streaming UI** — `resumable-stream` + AI SDK so closing the tab mid-answer doesn't lose the response; reopen and it resumes.
-4. **Multi-provider** — Oboe, OpenAI, Groq, Google, or any OpenAI-compatible endpoint. Keys stored in `~/.sqlbot/ai-providers.json`, never phoned home.
-5. **Rich rendering** — `visx` for charts, `react-leaflet` for maps, Monaco for the SQL editor, `streamdown` for live markdown.
+Five targets — macOS arm64/x64, Linux arm64/x64, Windows x64 — cross-compiled from one host and published on every tag.
 
-### Data Flow — One Question
+## What It Does
 
-1. User: *"top 10 customers by revenue last quarter"*
-2. Knowledge agent retrieves relevant schema chunks from vector KB
-3. LLM emits `run-sql-query` tool call with generated SQL
-4. Query runs against user's connection (pg / mysql2 / better-sqlite3)
-5. LLM sees rows, decides: table + bar chart
-6. `draw-table` + `draw-chart` tools emit structured artifacts
-7. Client renders them inline in the conversation
+- **Connections** — PostgreSQL, MySQL, SQLite, and CSV files (imported into a local SQLite database).
+- **Agent loop** — a tool-using model that picks between running SQL, drawing a chart, rendering a map or number card, building an artifact, searching the knowledge base, and asking you a question when something is genuinely ambiguous.
+- **Artifacts** — code, CSV and document artifacts stream into a side panel you can edit and download, the way a canvas works in a chat app.
+- **Knowledge base** — schema, relationships and business rules the agent discovers get saved, then retrieved by embedding search before later queries.
+- **Resumable streams** — close the tab mid-answer and the generation keeps running; reopen and it reattaches where it was.
+- **Query editor** — Monaco, saved queries, saved charts and history, for when you want to write the SQL yourself.
 
-## Technical Decisions
+## Providers and the Model Catalog
 
-**Why ship as an npm package, not a web app?**
-Users don't want to paste production connection strings into a SaaS dashboard. Running locally removes the trust barrier — the binary is auditable, and nothing leaves the machine unless the user points it at a hosted LLM.
+Seventeen providers — OpenAI, Anthropic, Google, xAI, DeepSeek, Kimi, GLM, z.ai, Groq, Cerebras, Mistral, Inception, OpenRouter, ZenMux, Vercel AI Gateway, Ollama and Oboe — each declared as one row in a registry that the settings page, the credential lookup, the model picker and the SDK construction all read from. Adding a provider used to mean four edits in three files, and a provider could appear in settings and then throw "not supported" when you picked a model from it.
 
-**Why Next.js for a CLI?**
-The UI is non-trivial (Monaco editor, streaming markdown, interactive charts). Next standalone output gives me a single `node server.js` artifact, React Server Components for the heavy rendering paths, and zero build step at install time.
+The models themselves are **not** a hand-written list. 850+ come from [models.dev](https://models.dev), snapshotted into the binary at build time and refreshed hourly at runtime, with Ollama's local pulls and Oboe's account models asked for directly. A hand-written list is correct on the day it is written and quietly wrong afterwards — the model you picked still exists, it is just three generations old.
 
-**Why tRPC?**
-Type-safe end-to-end without codegen. The CLI process and the browser are the same codebase — shared types just work.
+## Usage, Context and Cost
 
-**Why Drizzle + sqlite-vec?**
-Local SQLite is the perfect embedded store for chat history, knowledge embeddings, and user settings. Drizzle gives migrations without an ORM's runtime overhead; `sqlite-vec` adds vector search in the same file.
+The catalog carries prices, so SQLBot shows what a conversation is doing to your bill:
 
-**Why the AI SDK (Vercel)?**
-Provider-agnostic streaming + tool use. Swapping from OpenAI → Groq → local Oboe proxy is a one-line change.
+- a ring in the header for how full the model's context window is;
+- tokens and cost under every answer;
+- a **Context** dialog — a stacked bar and a row per category (system prompt, tools, knowledge, user context, messages) with each one's share of the window;
+- a **Usage** dialog — this thread, today, the last 7 days, this month, lifetime, split by provider and by model, plus a year of tokens as a contribution grid.
 
-## Challenges & Learnings
+**Caching is priced as its own line** — fresh input, cache read, cache write, output. On a SQL chat that is not a detail: the schema and the knowledge block are resent on every turn, so the cache is usually the largest item, and "is caching working?" is unanswerable until you can see it apart from everything else. Cached input is billed once, at the cache rate. Every billed round-trip is written to a ledger with the prices it was billed at, because money is a record, not a derivation — re-pricing history against today's catalog would silently rewrite what yesterday cost.
 
-### Challenge 1: Running ONNX in a globally installed npm package
+## Some Decisions
 
-`onnxruntime-node` ships native binaries per platform. A naive install bloated the package and broke on Apple Silicon.
+**Why local instead of hosted?** Nobody wants to paste a production connection string into someone else's dashboard. Running locally removes the trust question entirely: the binary is auditable and nothing leaves the machine except the model call you configured.
 
-**Solution:** `scripts/postinstall.mjs` downloads only the binary matching the user's arch, and the embedding model itself lazy-loads on first knowledge-base use — `npm i -g sqlbot` stays fast.
+**Why a browser UI for a CLI tool?** The UI is genuinely non-trivial — streaming markdown, Monaco, interactive charts, a resizable artifact panel. The browser is the best renderer available and it is already installed. The binary serves it from memory and opens it for you.
 
-### Challenge 2: Resumable streams on a local server
+**Why not Next.js anymore?** v1 was a Next.js app; v2 is Vite plus a small shim that reimplements the three `next/navigation` hooks the UI actually used, so 166 component files were carried across untouched. What Next was providing — a server, a router, RSC — a single binary does not need.
 
-When a user closes the browser tab mid-answer, the LLM call keeps running and their answer is gone.
-
-**Solution:** `resumable-stream` + an in-memory `stream-store` keyed by chat ID. Reopen the tab, reattach to the running stream, pick up exactly where it left off.
-
-### Challenge 3: Keeping SQL generation accurate across databases
-
-A prompt tuned for Postgres hallucinates on SQLite dialect quirks (and vice versa).
-
-**Solution:** Knowledge agent injects dialect + real schema + sample rows into context every turn. `node-sql-parser` validates generated SQL before execution — bad queries get retried, not shown to the user.
-
-### Challenge 4: Credentials sprawl
-
-Users connect to many databases with many AI providers. One password file is a security smell.
-
-**Solution:** Separate `~/.sqlbot/ai-providers.json` and per-connection encrypted config, never committed, never uploaded. The Oboe provider flow uses OAuth instead of raw keys when possible.
+**The bug that shipped with the port.** The shim derived the rendered page from the URL and re-rendered on any history change. But the chat page silently rewrites `/` to `/chat/<id>` while it sends the first message — which Next allows and this did not — so the home page unmounted mid-send and the answer streamed into a component nobody was looking at. The fix: the route is its own state now. The router moves it; a raw history call only moves the address bar.
 
 ## What's Next
 
-- [x] PostgreSQL / MySQL / SQLite / CSV connectors
-- [x] Multi-provider LLM support (Oboe, OpenAI, Groq, Google)
-- [x] Vector knowledge base for schema-aware queries
-- [x] Charts, tables, maps, number cards, custom UI artifacts
-- [ ] Saved dashboards (pin answers, auto-refresh)
-- [ ] Slack / Discord bot mode
-- [ ] Row-level permissions for shared deployments
-- [ ] Superset dashboard export (tool scaffolded, needs polish)
+- [x] One binary, five targets, install script
+- [x] PostgreSQL / MySQL / SQLite / CSV
+- [x] 17 providers from a single registry
+- [x] models.dev catalog with runtime refresh
+- [x] Artifacts, charts, maps, knowledge base, resumable streams
+- [x] Usage, context and per-turn cost with caching broken out
+- [ ] Saved dashboards (pin answers, refresh on a schedule)
+- [ ] Read-only / row-level guards for shared use
+- [ ] Scheduled reports
 
 ## Try It
 
 ```bash
-npm install -g sqlbot
+curl -fsSL https://raw.githubusercontent.com/notshekhar/sqlbot/main/install.sh | bash
 sqlbot
 ```
 
-Then visit [oboe.chat/sqlbot](https://www.oboe.chat/sqlbot) for docs and the hosted onboarding.
+Source and releases: [github.com/notshekhar/sqlbot](https://github.com/notshekhar/sqlbot)
